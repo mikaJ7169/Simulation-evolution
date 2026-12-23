@@ -31,5 +31,7 @@ jobs:
         run: npm run typecheck
       - name: Exécuter les tests
         run: npm test
-      - name: Compiler l’application
-        run: npm run build
+      - name: Compiler l’application autonome
+        run: npm run build:standalone
+      - name: Vérifier que le fichier autonome est à jour
+        run: git diff --exit-code -- standalone.html
