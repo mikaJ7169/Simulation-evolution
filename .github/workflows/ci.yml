@@ -33,5 +33,9 @@ jobs:
         run: npm test
       - name: Compiler l’application autonome
         run: npm run build:standalone
-      - name: Vérifier que le fichier autonome est à jour
-        run: git diff --exit-code -- standalone.html
+      - name: Vérifier l’archive autonome
+        run: |
+          unzip -t aeon-standalone.zip
+          unzip -p aeon-standalone.zip AEON.html | cmp - standalone.html
+      - name: Vérifier que les fichiers autonomes sont à jour
+        run: git diff --exit-code -- standalone.html aeon-standalone.zip

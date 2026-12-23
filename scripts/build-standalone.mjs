@@ -1,6 +1,8 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { Script } from 'node:vm';
+import { createStoredZip } from './stored-zip.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = resolve(root, 'dist');
@@ -29,13 +31,15 @@ function assetPath(href) {
 
 const javascript = readFileSync(assetPath(scriptHref), 'utf8');
 const css = readFileSync(assetPath(styleHref), 'utf8');
-if (/^\s*import\s/m.test(javascript)) {
-  throw new Error('Le bundle contient un import externe et ne peut pas être autonome.');
+try {
+  new Script(javascript, { filename: 'AEON.js' });
+} catch {
+  throw new Error('Le bundle ne peut pas être exécuté comme script classique autonome.');
 }
 
 const output = html
   .replace(/<link\b[^>]*rel="modulepreload"[^>]*>\s*/g, '')
-  .replace(scriptTag, () => `<script type="module">\n${javascript.replace(/<\/script/gi, '<\\/script')}\n</script>`)
+  .replace(scriptTag, () => `<script>\n${javascript.replace(/<\/script/gi, '<\\/script')}\n</script>`)
   .replace(styleTag, () => `<style>\n${css}\n</style>`);
 
 if (!output.includes('<div id="root"></div>')) {
@@ -48,6 +52,9 @@ if (/<(?:script|link|img|iframe)\b[^>]*(?:src|href)="https?:\/\//i.test(output))
   throw new Error('Le document autonome contient une ressource distante.');
 }
 
+const archive = createStoredZip([{ name: 'AEON.html', content: output }]);
 writeFileSync(resolve(root, 'standalone.html'), output);
 writeFileSync(resolve(dist, 'standalone.html'), output);
-console.log(`Fichier autonome généré : standalone.html (${(Buffer.byteLength(output) / 1024).toFixed(1)} Ko)`);
+writeFileSync(resolve(root, 'aeon-standalone.zip'), archive);
+writeFileSync(resolve(dist, 'aeon-standalone.zip'), archive);
+console.log(`Fichiers autonomes générés : standalone.html (${(Buffer.byteLength(output) / 1024).toFixed(1)} Ko) et aeon-standalone.zip (${(archive.length / 1024).toFixed(1)} Ko)`);
